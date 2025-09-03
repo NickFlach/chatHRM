@@ -19,6 +19,10 @@ class HTTPChatManager {
             typingIndicator: document.getElementById('typingIndicator')
         };
 
+        // Initialize counters
+        this.messageCount = 0;
+        this.feedbackCount = 0;
+
         // Add event listeners
         this.elements.sendButton.addEventListener('click', () => this.sendMessage());
         this.elements.messageInput.addEventListener('keypress', (e) => {
@@ -28,6 +32,9 @@ class HTTPChatManager {
             }
         });
 
+        // Update sidebar with session info (after initialization)
+        setTimeout(() => this.updateSidebar(), 100);
+        
         // Start polling for responses
         this.startPolling();
         
@@ -42,6 +49,10 @@ class HTTPChatManager {
         // Add user message to chat
         this.addMessage('user', message, new Date().toISOString());
         this.elements.messageInput.value = '';
+        
+        // Update message count
+        this.messageCount++;
+        this.updateStats();
         
         // Show typing indicator
         this.showTypingIndicator();
@@ -120,6 +131,8 @@ class HTTPChatManager {
         
         if (responseData.type === 'bot_response') {
             this.addMessage('bot', responseData.message, new Date(responseData.timestamp * 1000).toISOString());
+            this.messageCount++;
+            this.updateStats();
         } else if (responseData.type === 'error') {
             this.addMessage('bot', 'Sorry, I encountered an error processing your message.', new Date().toISOString());
         }
@@ -182,6 +195,34 @@ class HTTPChatManager {
         const div = document.createElement('div');
         div.textContent = text;
         return div.innerHTML;
+    }
+
+    updateSidebar() {
+        // Update connection status
+        const connectionStatus = document.getElementById('connectionStatus');
+        const sessionIdElement = document.getElementById('sessionId');
+        
+        if (connectionStatus) {
+            connectionStatus.textContent = 'Connected';
+            connectionStatus.className = 'badge bg-success';
+        }
+        
+        if (sessionIdElement) {
+            sessionIdElement.textContent = this.sessionId.substring(0, 8) + '...';
+        }
+    }
+    
+    updateStats() {
+        const messageCountElement = document.getElementById('messageCount');
+        const feedbackCountElement = document.getElementById('feedbackCount');
+        
+        if (messageCountElement) {
+            messageCountElement.textContent = this.messageCount;
+        }
+        
+        if (feedbackCountElement) {
+            feedbackCountElement.textContent = this.feedbackCount;
+        }
     }
 
     delay(ms) {

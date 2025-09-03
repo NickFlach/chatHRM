@@ -26,6 +26,8 @@ class ConversationManager:
             'user_preferences': {}
         }
         logging.info(f"Created new session: {session_id}")
+        # Initialize with foundation examples if this is the first session
+        self._maybe_initialize_foundation_examples()
         return session_id
     
     def get_session(self, session_id: str) -> Optional[Dict]:
@@ -307,6 +309,38 @@ class ConversationManager:
             del self.active_sessions[session_id]
             logging.info(f"Cleaned up session: {session_id}")
     
+    def _maybe_initialize_foundation_examples(self):
+        """Initialize the model with foundation training examples if needed"""
+        try:
+            # Check if we already have learning examples
+            existing_count = LearningExample.query.count()
+            if existing_count > 0:
+                return  # Already initialized
+            
+            # Import and add foundation examples
+            try:
+                from hrm_pretraining import pretraining_data
+                examples = pretraining_data.get_high_quality_examples()
+                
+                for example_data in examples:
+                    example = LearningExample()
+                    example.input_text = example_data["input_text"]
+                    example.target_response = example_data["target_response"]
+                    example.source = example_data["source"]
+                    example.quality_score = example_data["quality_score"]
+                    
+                    db.session.add(example)
+                
+                db.session.commit()
+                logging.info(f"Initialized model with {len(examples)} foundation examples")
+                
+            except ImportError:
+                logging.info("Foundation examples not available - starting with empty model")
+                
+        except Exception as e:
+            logging.error(f"Error initializing foundation examples: {e}")
+            db.session.rollback()
+
     def get_session_stats(self) -> Dict:
         """Get statistics about active sessions"""
         total_sessions = len(self.active_sessions)

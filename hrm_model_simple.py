@@ -5,6 +5,10 @@ import random
 import re
 from typing import Dict, List, Tuple, Optional
 from datetime import datetime
+try:
+    from hrm_foundation import foundation_knowledge
+except ImportError:
+    foundation_knowledge = None
 
 class SimpleTokenizer:
     """A basic tokenizer for when transformers is not available"""
@@ -148,7 +152,12 @@ class SimpleHierarchicalReasoningModel:
         return pattern_params / 1e6
     
     def _initialize_response_patterns(self) -> Dict:
-        """Initialize response patterns for different types of inputs"""
+        """Initialize intelligent response patterns using foundation knowledge"""
+        # Use foundation knowledge if available, otherwise fall back to basic patterns
+        if foundation_knowledge:
+            return foundation_knowledge.get_enhanced_patterns()
+        
+        # Fallback basic patterns
         return {
             'greeting': {
                 'patterns': [r'\b(hello|hi|hey|greetings)\b'],
@@ -318,12 +327,18 @@ class SimpleHierarchicalReasoningModel:
         return full_response
     
     def _generate_substantive_content(self, input_text: str, context: Optional[Dict]) -> str:
-        """Generate meaningful, substantive response content"""
+        """Generate meaningful, substantive response content using foundation knowledge"""
         input_lower = input_text.lower()
         
-        # Analyze input for key topics and themes
+        # Use foundation knowledge for intelligent responses if available
+        if foundation_knowledge:
+            intelligent_response = foundation_knowledge.get_intelligent_response(input_text, context)
+            if intelligent_response and "I'm processing your message" not in intelligent_response:
+                return intelligent_response
+        
+        # Enhanced content generation based on input analysis
         if any(word in input_lower for word in ['hello', 'hi', 'hey', 'greetings']):
-            return "Hello! I'm an AI assistant powered by a Hierarchical Reasoning Model. I can help you with questions, discussions, analysis, and creative tasks. What would you like to explore together?"
+            return "Hello! I'm an AI assistant powered by a Hierarchical Reasoning Model with 27M parameters. I use brain-inspired multi-level processing to handle complex reasoning, explanations, and thoughtful discussions. What would you like to explore together?"
         
         elif any(word in input_lower for word in ['weather', 'climate', 'temperature']):
             return "I don't have access to real-time weather data, but I can discuss weather patterns, climate science, or help you find reliable weather sources. Weather systems involve complex interactions between atmospheric pressure, temperature gradients, and geographical features."

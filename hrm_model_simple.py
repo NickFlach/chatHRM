@@ -243,8 +243,8 @@ class SimpleHierarchicalReasoningModel:
         self.reasoning_depth = 0
         reasoning_trace = []
         
-        # Simulate hierarchical convergence with multiple cycles
-        for high_cycle in range(self.num_high_cycles):
+        # Optimized hierarchical processing - fewer cycles for faster response
+        for high_cycle in range(min(3, self.num_high_cycles)):  # Max 3 cycles instead of 8
             # High-level planning phase
             high_level_state = self.high_level_module.update({
                 'input': input_text,
@@ -252,8 +252,8 @@ class SimpleHierarchicalReasoningModel:
                 'phase': 'planning'
             }, context)
             
-            # Low-level processing steps
-            for low_step in range(self.num_low_steps):
+            # Low-level processing steps - reduced from 16 to 4
+            for low_step in range(min(4, self.num_low_steps)):
                 low_level_state = self.low_level_module.update({
                     'input': input_text,
                     'high_state': high_level_state,
@@ -271,11 +271,9 @@ class SimpleHierarchicalReasoningModel:
                     'reasoning_depth': self.reasoning_depth
                 })
                 
-                # Simulate convergence check
-                if low_step > 0 and self.reasoning_depth % 4 == 0:
-                    # Simulate local convergence within cycle
-                    if random.random() < 0.3:  # 30% chance of early convergence
-                        break
+                # Early exit for faster responses
+                if self.reasoning_depth >= 6:  # Cap at 6 steps total
+                    break
         
         # Generate response based on pattern matching and reasoning
         response = self._generate_response(input_text, context, reasoning_trace)
@@ -310,19 +308,12 @@ class SimpleHierarchicalReasoningModel:
         if not intro_response:
             intro_response = random.choice(self.response_patterns['default']['responses'])
         
-        # Combine intro with substantive content
-        if "thoughtful response" in intro_response or "multi-level processing" in intro_response:
-            # Replace the intro with actual content
-            full_response = substantive_response
-            # Add reasoning info
-            if random.random() < 0.4:  # 40% chance
-                full_response += f" (Processed through {self.reasoning_depth} reasoning steps)"
-        else:
-            # Use the pattern response as-is
-            full_response = intro_response
-            # Enhance response based on context
-            if context:
-                full_response = self._enhance_response_with_context(full_response, context)
+        # Always use substantive content - skip generic pattern responses
+        full_response = substantive_response
+        
+        # Enhance response based on context
+        if context:
+            full_response = self._enhance_response_with_context(full_response, context)
         
         return full_response
     
@@ -332,7 +323,8 @@ class SimpleHierarchicalReasoningModel:
         
         # Use foundation knowledge for intelligent responses if available
         if foundation_knowledge:
-            intelligent_response = foundation_knowledge.get_intelligent_response(input_text, context)
+            safe_context = context if context is not None else {}
+            intelligent_response = foundation_knowledge.get_intelligent_response(input_text, safe_context)
             if intelligent_response and "I'm processing your message" not in intelligent_response:
                 return intelligent_response
         

@@ -36,8 +36,10 @@ class ChatMiddleware:
         # Process in background thread
         def process_message():
             try:
+                logging.info(f"Processing message for session {session_id}: {message[:50]}...")
                 # Generate HRM response
                 response = hrm_chatbot.chat(message)
+                logging.info(f"Generated response length: {len(response) if response else 0}")
                 
                 # Queue the response
                 self.message_queues[session_id].put({
@@ -50,9 +52,10 @@ class ChatMiddleware:
                 
                 # Signal that response is ready
                 self.response_events[session_id].set()
+                logging.info(f"Response queued and event set for session {session_id}")
                 
             except Exception as e:
-                logging.error(f"Error processing message: {e}")
+                logging.error(f"Error processing message: {e}", exc_info=True)
                 self.message_queues[session_id].put({
                     'type': 'error',
                     'message': 'Sorry, I encountered an error processing your message.',

@@ -72,7 +72,7 @@ def get_learning_examples():
 # New Gunicorn-Compatible Chat API
 @app.route('/api/chat/send', methods=['POST'])
 def send_chat_message():
-    """Send message via HTTP (Gunicorn compatible)"""
+    """Send message via HTTP (Gunicorn compatible) - DIRECT APPROACH"""
     try:
         data = request.get_json()
         session_id = data.get('session_id')
@@ -84,13 +84,30 @@ def send_chat_message():
                 'error': 'Missing session_id or message'
             }), 400
         
-        # Process message through middleware
-        result = chat_middleware.send_message(session_id, message, chatbot)
-        
-        return jsonify({
-            'status': 'success',
-            'message': 'Message sent for processing'
-        })
+        # DIRECT PROCESSING - skip middleware for now
+        try:
+            response = chatbot.chat(message)
+            logging.info(f"Direct chat response: {response[:100]}...")
+            
+            # Store globally instead of in session (session issue with gunicorn)
+            if not hasattr(app, 'chat_responses'):
+                app.chat_responses = {}
+            app.chat_responses[session_id] = {
+                'message': response,
+                'timestamp': time.time()
+            }
+            
+            return jsonify({
+                'status': 'success',
+                'message': 'Response ready'
+            })
+            
+        except Exception as e:
+            logging.error(f"Direct chat error: {e}")
+            return jsonify({
+                'status': 'error', 
+                'error': str(e)
+            }), 500
         
     except Exception as e:
         logging.error(f"Error in send_chat_message: {e}")
@@ -103,8 +120,19 @@ def send_chat_message():
 def get_chat_response(session_id):
     """Get response via long polling (Gunicorn compatible)"""
     try:
-        # Get response with 25 second timeout
-        response = chat_middleware.get_response(session_id, timeout=25)
+        # Get from global storage instead of middleware
+        if not hasattr(app, 'chat_responses') or session_id not in app.chat_responses:
+            return jsonify({
+                'status': 'no_response',
+                'message': 'No response available'
+            })
+            
+        response_data = app.chat_responses[session_id]
+        response = {
+            'type': 'bot_response',
+            'message': response_data['message'],
+            'timestamp': response_data['timestamp']
+        }
         
         if response:
             # Store in conversation history and get conversation ID

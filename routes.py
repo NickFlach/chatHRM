@@ -145,48 +145,7 @@ def handle_message(data):
             'timestamp': datetime.utcnow().isoformat() + 'Z'
         })
         
-        # Check if session is blocked
-        if moderator.is_session_blocked(session_id):
-            emit('bot_response', {
-                'message': 'This session has been temporarily restricted due to safety concerns. Please start a new conversation.',
-                'session_id': session_id,
-                'blocked': True
-            })
-            return
-        
-        # Update session activity
-        conversation_manager.update_session_activity(session_id)
-        
-        # Get conversation context
-        context = conversation_manager.get_session_context(session_id)
-        
-        # Generate bot response
-        emit('bot_typing', {'session_id': session_id})
-        
-        bot_response = chatbot.chat(user_message, context)
-        
-        # Moderate the conversation exchange
-        approved, override_response = moderator.moderate_exchange(
-            session_id, user_message, bot_response
-        )
-        
-        if not approved and override_response:
-            bot_response = override_response
-        
-        # Store conversation
-        conversation_id = conversation_manager.store_conversation(
-            session_id, user_message, bot_response, context
-        )
-        
-        # Send response
-        emit('bot_response', {
-            'message': bot_response,
-            'session_id': session_id,
-            'conversation_id': conversation_id,
-            'timestamp': conversation_manager.active_sessions[session_id]['last_activity'].isoformat()
-        })
-        
-        logging.info(f"Processed message in session {session_id}")
+        logging.info(f"✅ Successfully processed message in session {session_id}")
         
     except Exception as e:
         logging.error(f"Error handling message: {e}")

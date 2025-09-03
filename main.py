@@ -5,13 +5,14 @@ HRM Chatbot - Production WebSocket Server
 import os
 import logging
 
-# Import eventlet for proper async WebSocket handling
-try:
-    import eventlet
-    eventlet.monkey_patch()
-    print("✅ Using eventlet for async WebSocket support")
-except ImportError:
-    print("⚠️  eventlet not available, falling back to threading")
+# Eventlet disabled for Gunicorn sync worker compatibility
+# try:
+#     import eventlet
+#     eventlet.monkey_patch()
+#     print("✅ Using eventlet for async WebSocket support")
+# except ImportError:
+#     print("⚠️  eventlet not available, falling back to threading")
+print("🔧 Using pure Flask for Gunicorn sync worker compatibility")
 
 from app import app  # socketio removed for HTTP-only approach
 

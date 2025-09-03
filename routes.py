@@ -69,7 +69,7 @@ def handle_connect():
 @socketio.on('disconnect')
 def handle_disconnect():
     """Handle client disconnection"""
-    logging.info(f"Client disconnected")
+    logging.info("Client disconnected")
 
 @socketio.on('start_session')
 def handle_start_session():

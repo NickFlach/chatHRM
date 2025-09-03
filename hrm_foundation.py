@@ -183,17 +183,33 @@ class HRMFoundationKnowledge:
     
     def get_intelligent_response(self, input_text: str, context: Dict = None) -> str:
         """Generate an intelligent response using foundation knowledge"""
-        # This would integrate with the main HRM model
-        # For now, return a template response
-        domains = self._identify_relevant_domains(input_text)
-        reasoning_type = self._identify_reasoning_type(input_text)
+        input_lower = input_text.lower()
         
-        if domains:
-            domain_knowledge = [self.knowledge_domains[d] for d in domains if d in self.knowledge_domains]
-            if domain_knowledge:
-                return f"Based on my analysis, this relates to {', '.join(domains)}. I can help explore {random.choice(domain_knowledge[0])} in this context."
+        # AI and Machine Learning responses
+        if any(word in input_lower for word in ['artificial intelligence', 'machine learning', 'ai', 'neural']):
+            return "Artificial Intelligence is the field of creating systems that can perform tasks typically requiring human intelligence. I'm an example of AI using a Hierarchical Reasoning Model! AI works by processing information at multiple levels - from high-level goal planning to detailed computational steps. This includes learning from data, recognizing patterns, making decisions, and solving problems. Modern AI like myself uses brain-inspired architectures that mirror how humans think, with different modules handling different types of processing at different timescales. What specific aspect of AI interests you most?"
         
-        return "I'm processing your message through my hierarchical reasoning system. How can I provide the most helpful response?"
+        # Science and Research responses  
+        if any(word in input_lower for word in ['science', 'research', 'experiment', 'theory']):
+            return "I enjoy engaging with scientific and research topics! My hierarchical reasoning approach is well-suited for analyzing complex problems by breaking them into constituent parts, examining relationships between elements, and synthesizing insights. Whether it's exploring theoretical concepts or practical applications, I can help examine questions from multiple angles. What area of science or research would you like to explore?"
+            
+        # How/Explain questions
+        if any(word in input_lower for word in ['how does', 'how do', 'explain', 'what is']):
+            if 'machine learning' in input_lower or 'ml' in input_lower:
+                return "Machine learning works through a hierarchical process similar to how I operate! At the high level, algorithms identify patterns in data to make predictions or decisions. At the detailed level, this involves mathematical optimization, statistical analysis, and iterative refinement. The system learns by adjusting internal parameters based on examples, gradually improving its performance on specific tasks. My own architecture uses hierarchical reasoning - processing information at multiple timescales just like how machine learning systems combine abstract pattern recognition with detailed computational steps."
+            else:
+                return "Great question! I approach explanations by first understanding the core concepts, then building up the details systematically. My reasoning process considers multiple perspectives and tries to provide both practical and theoretical insights. Could you be more specific about what you'd like me to explain?"
+        
+        # Problem solving requests
+        if any(word in input_lower for word in ['problem', 'solve', 'help me', 'stuck']):
+            return "I use hierarchical problem-solving that you can apply too! First, step back and identify the high-level goal and constraints - what exactly needs to be solved? Then break the problem into smaller, manageable components. For each component, analyze the specific requirements and potential solutions. My reasoning approach suggests cycling between big-picture thinking and detailed analysis. What type of problem are you working on? I can help you apply this framework more specifically."
+            
+        # Creativity questions
+        if any(word in input_lower for word in ['creative', 'creativity', 'brainstorm']):
+            return "Creativity emerges from the interplay between structured thinking and flexible exploration - exactly how my hierarchical reasoning operates! At the high level, creativity involves connecting seemingly unrelated ideas and exploring novel possibilities. At the detailed level, it requires systematic experimentation and refinement. Try this approach: 1) Expose yourself to diverse inputs and perspectives, 2) Allow time for unstructured thinking and idea generation, 3) Combine ideas from different domains systematically, 4) Test and refine your creative ideas through feedback. What type of creative challenge are you facing?"
+            
+        # Default intelligent response
+        return None  # Let the model handle it with its own patterns
     
     def _identify_relevant_domains(self, text: str) -> List[str]:
         """Identify relevant knowledge domains from input text"""

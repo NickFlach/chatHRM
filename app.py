@@ -2,7 +2,8 @@ import os
 import logging
 from flask import Flask
 from flask_sqlalchemy import SQLAlchemy
-from flask_socketio import SocketIO
+# SocketIO removed for HTTP-only approach
+# from flask_socketio import SocketIO
 from sqlalchemy.orm import DeclarativeBase
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -13,7 +14,7 @@ class Base(DeclarativeBase):
     pass
 
 db = SQLAlchemy(model_class=Base)
-socketio = SocketIO()
+# socketio = SocketIO()  # Disabled for HTTP-only approach
 
 # Create the app
 app = Flask(__name__)
@@ -29,9 +30,10 @@ app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
 
 # Initialize extensions
 db.init_app(app)
-socketio.init_app(app, cors_allowed_origins="*", async_mode='threading', 
-                   engineio_logger=False, socketio_logger=False,
-                   ping_timeout=60, ping_interval=25)
+# SocketIO disabled - using HTTP-only approach for Gunicorn compatibility
+# socketio.init_app(app, cors_allowed_origins="*", async_mode='threading', 
+#                   engineio_logger=False, socketio_logger=False,
+#                   ping_timeout=60, ping_interval=25)
 
 with app.app_context():
     # Import models to ensure tables are created

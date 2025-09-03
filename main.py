@@ -13,7 +13,7 @@ try:
 except ImportError:
     print("⚠️  eventlet not available, falling back to threading")
 
-from app import app, socketio
+from app import app  # socketio removed for HTTP-only approach
 
 # Configure logging
 logging.basicConfig(
@@ -25,17 +25,14 @@ logging.basicConfig(
 app = app
 
 if __name__ == '__main__':
-    print("🚀 Starting HRM Chatbot with WebSocket support")
+    print("🚀 Starting HRM Chatbot with HTTP-only support")
     print("📡 Server: http://0.0.0.0:5000")
     print("🧠 HRM Model: Hierarchical Reasoning Architecture")
     
-    # Run proper WebSocket server (not Gunicorn sync worker)
-    socketio.run(
-        app,
+    # Run Flask development server (HTTP-only, Gunicorn compatible)
+    app.run(
         host='0.0.0.0', 
         port=5000,
         debug=False,
-        use_reloader=False,
-        log_output=True,
-        allow_unsafe_werkzeug=True
+        use_reloader=False
     )

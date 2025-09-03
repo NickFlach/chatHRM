@@ -89,10 +89,14 @@ def handle_start_session():
 def handle_message(data):
     """Handle incoming chat message"""
     try:
+        logging.info(f"Received message data: {data}")
         session_id = data.get('session_id')
         user_message = data.get('message', '').strip()
         
+        logging.info(f"Processing message: '{user_message}' for session: {session_id}")
+        
         if not session_id or not user_message:
+            logging.error(f"Invalid message data - session_id: {session_id}, message: '{user_message}'")
             emit('error', {'message': 'Invalid message data'})
             return
         

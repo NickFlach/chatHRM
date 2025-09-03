@@ -29,7 +29,9 @@ app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
 
 # Initialize extensions
 db.init_app(app)
-socketio.init_app(app, cors_allowed_origins="*")
+socketio.init_app(app, cors_allowed_origins="*", async_mode='threading', 
+                   engineio_logger=False, socketio_logger=False,
+                   ping_timeout=60, ping_interval=25)
 
 with app.app_context():
     # Import models to ensure tables are created

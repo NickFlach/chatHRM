@@ -3,6 +3,7 @@ import uuid
 import threading
 import json
 import logging
+import time
 from datetime import datetime
 from flask import render_template, request, jsonify, session, Response
 # SocketIO imports removed for HTTP-only approach
@@ -84,11 +85,23 @@ def send_chat_message():
                 'error': 'Missing session_id or message'
             }), 400
         
-        # ONE MESSAGE AT A TIME - prevent duplicate processing
+        # Initialize global storage if needed
         if not hasattr(app, 'processing_sessions'):
             app.processing_sessions = set()
         if not hasattr(app, 'chat_responses'):
             app.chat_responses = {}
+        if not hasattr(app, 'processed_messages'):
+            app.processed_messages = {}
+            
+        # Create unique message ID to prevent duplicate processing
+        message_id = f"{session_id}:{hash(message)}:{int(time.time())}"
+        
+        # Check if this exact message was already processed recently
+        if message_id in app.processed_messages:
+            return jsonify({
+                'status': 'success',
+                'message': 'Message already processed'
+            })
             
         # Check if this session is already processing
         if session_id in app.processing_sessions:
@@ -96,25 +109,24 @@ def send_chat_message():
                 'status': 'error',
                 'error': 'Please wait - previous message is still processing'
             }), 429
-            
-        # Check if we already have a response for this session
-        if session_id in app.chat_responses:
-            return jsonify({
-                'status': 'success', 
-                'message': 'Response already available'
-            })
         
         # Mark session as processing
         app.processing_sessions.add(session_id)
+        app.processed_messages[message_id] = time.time()
         
         try:
+            # Clear any old response for this session
+            if session_id in app.chat_responses:
+                del app.chat_responses[session_id]
+            
             response = chatbot.chat(message)
             logging.info(f"Direct chat response: {response[:100]}...")
             
             app.chat_responses[session_id] = {
                 'message': response,
                 'user_message': message,
-                'timestamp': time.time()
+                'timestamp': time.time(),
+                'message_id': message_id
             }
             
             return jsonify({
@@ -152,19 +164,23 @@ def get_chat_response(session_id):
             
         response_data = app.chat_responses[session_id]
         
-        # Clean up response after retrieval to prevent reuse of old responses
-        if 'retrieved' not in response_data:
-            response_data['retrieved'] = True
+        # Check if this response has already been retrieved
+        if response_data.get('retrieved', False):
+            return jsonify({
+                'status': 'no_response',
+                'message': 'Response already retrieved'
+            })
         
-        # Check if this response has already been stored (avoid duplicates)
+        # Mark as retrieved to prevent duplicate retrieval
+        response_data['retrieved'] = True
+        
+        # Store in conversation history only once
         if 'conversation_id' not in response_data:
-            # First time retrieving - store in conversation history
             conversation_id = conversation_manager.store_conversation(
                 session_id, 
                 response_data.get('user_message', "(user message)"), 
                 response_data['message']
             )
-            # Cache the conversation ID to prevent re-storing
             response_data['conversation_id'] = conversation_id
         
         response = {
@@ -173,6 +189,14 @@ def get_chat_response(session_id):
             'timestamp': response_data['timestamp'],
             'conversation_id': str(response_data['conversation_id']) if response_data['conversation_id'] else None
         }
+        
+        # Clean up old responses after a delay to prevent memory leaks
+        def cleanup_response():
+            time.sleep(30)  # Wait 30 seconds
+            if session_id in app.chat_responses:
+                del app.chat_responses[session_id]
+        
+        threading.Thread(target=cleanup_response, daemon=True).start()
         
         return jsonify({
             'status': 'success',
@@ -267,14 +291,23 @@ def submit_feedback():
 # The middleware and HTTP API endpoints above handle all chat functionality
 
 # Background cleanup worker
-import threading
-import time
-
 def cleanup_worker():
-    """Background worker to clean up expired sessions"""
+    """Background worker to clean up expired sessions and old messages"""
     while True:
         try:
             conversation_manager.cleanup_expired_sessions()
+            
+            # Clean up old processed messages (older than 1 hour)
+            if hasattr(app, 'processed_messages'):
+                current_time = time.time()
+                old_messages = [msg_id for msg_id, timestamp in app.processed_messages.items() 
+                              if current_time - timestamp > 3600]
+                for msg_id in old_messages:
+                    del app.processed_messages[msg_id]
+                
+                if old_messages:
+                    logging.info(f"Cleaned up {len(old_messages)} old processed messages")
+            
             time.sleep(3600)  # Run every hour
         except Exception as e:
             logging.error(f"Error in cleanup worker: {e}")

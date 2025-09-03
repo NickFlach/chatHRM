@@ -4,7 +4,7 @@ Intelligent initialization patterns based on HRM research for better baseline pe
 """
 import json
 import random
-from typing import Dict, List, Any
+from typing import Dict, List, Optional
 from datetime import datetime
 
 class HRMFoundationKnowledge:
@@ -181,7 +181,7 @@ class HRMFoundationKnowledge:
             ]
         }
     
-    def get_intelligent_response(self, input_text: str, context: Dict = None) -> str:
+    def get_intelligent_response(self, input_text: str, context: Optional[Dict] = None) -> str:
         """Generate an intelligent response using foundation knowledge"""
         input_lower = input_text.lower()
         

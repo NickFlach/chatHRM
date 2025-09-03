@@ -355,8 +355,8 @@ class SimpleHierarchicalReasoningModel:
             return "I notice you've sent a brief message. I'm designed to engage in substantive conversations and can provide detailed responses to complex questions. Feel free to share more about what's on your mind, ask about specific topics, or let me know how I can assist you today!"
         
         else:
-            # General substantive response for other inputs
-            return f"Thank you for sharing that with me. I've processed your message through my hierarchical reasoning system, considering both the explicit content and implicit context. Based on my analysis, I can offer insights, ask clarifying questions, or explore related aspects of this topic. What direction would you like our conversation to take?"
+            # This should never be reached if foundation knowledge is working
+            return "I'm ready to help with whatever you'd like to discuss! My hierarchical reasoning approach allows me to tackle complex topics, provide detailed explanations, solve problems, or engage in creative thinking. What's on your mind today?"
     
     def _enhance_response_with_context(self, response: str, context: Dict) -> str:
         """Enhance response based on conversation context"""

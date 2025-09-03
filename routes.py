@@ -84,17 +84,36 @@ def send_chat_message():
                 'error': 'Missing session_id or message'
             }), 400
         
-        # DIRECT PROCESSING - skip middleware for now
+        # ONE MESSAGE AT A TIME - prevent duplicate processing
+        if not hasattr(app, 'processing_sessions'):
+            app.processing_sessions = set()
+        if not hasattr(app, 'chat_responses'):
+            app.chat_responses = {}
+            
+        # Check if this session is already processing
+        if session_id in app.processing_sessions:
+            return jsonify({
+                'status': 'error',
+                'error': 'Please wait - previous message is still processing'
+            }), 429
+            
+        # Check if we already have a response for this session
+        if session_id in app.chat_responses:
+            return jsonify({
+                'status': 'success', 
+                'message': 'Response already available'
+            })
+        
+        # Mark session as processing
+        app.processing_sessions.add(session_id)
+        
         try:
             response = chatbot.chat(message)
             logging.info(f"Direct chat response: {response[:100]}...")
             
-            # Store globally instead of in session (session issue with gunicorn)
-            if not hasattr(app, 'chat_responses'):
-                app.chat_responses = {}
             app.chat_responses[session_id] = {
                 'message': response,
-                'user_message': message,  # Store user message for conversation history
+                'user_message': message,
                 'timestamp': time.time()
             }
             
@@ -109,6 +128,9 @@ def send_chat_message():
                 'status': 'error', 
                 'error': str(e)
             }), 500
+        finally:
+            # Always remove from processing set
+            app.processing_sessions.discard(session_id)
         
     except Exception as e:
         logging.error(f"Error in send_chat_message: {e}")
@@ -129,6 +151,10 @@ def get_chat_response(session_id):
             })
             
         response_data = app.chat_responses[session_id]
+        
+        # Clean up response after retrieval to prevent reuse of old responses
+        if 'retrieved' not in response_data:
+            response_data['retrieved'] = True
         
         # Check if this response has already been stored (avoid duplicates)
         if 'conversation_id' not in response_data:

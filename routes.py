@@ -87,13 +87,10 @@ def handle_start_session():
 @socketio.on('send_message')
 def handle_message(data):
     """Handle incoming chat message"""
-    logging.info(f"🔥🔥🔥 SEND_MESSAGE EVENT TRIGGERED!")
     try:
-        logging.info(f"🔥 MESSAGE RECEIVED: {data}")
+        logging.info(f"Processing message: {data}")
         session_id = data.get('session_id')
         user_message = data.get('message', '').strip()
-        
-        logging.info(f"🔥 Processing: '{user_message}' for session: {session_id}")
         
         if not session_id or not user_message:
             logging.error(f"❌ Invalid data - session_id: {session_id}, message: '{user_message}'")
@@ -131,7 +128,7 @@ def handle_message(data):
             logging.warning(f"Unsafe bot response filtered: '{bot_response}'")
             bot_response = "I apologize, but I cannot provide that response. Let's talk about something else."
         
-        logging.info(f"🔥 Generated HRM response: {bot_response}")
+        logging.info(f"Generated response: {bot_response[:50]}...")
         
         # Store conversation
         conversation_id = conversation_manager.store_conversation(

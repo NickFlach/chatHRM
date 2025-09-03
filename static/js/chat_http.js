@@ -75,6 +75,9 @@ class HTTPChatManager {
         this.messageCount++;
         this.updateStats();
         
+        // Show HRM processing started
+        this.showHRMProcessingStart();
+        
         // Show typing indicator and start waiting
         this.showTypingIndicator();
         this.waitingForResponse = true;
@@ -173,6 +176,12 @@ class HTTPChatManager {
         if (responseData.type === 'bot_response') {
             const conversationId = responseData.conversation_id || null;
             this.addMessage('bot', responseData.message, new Date(responseData.timestamp * 1000).toISOString(), conversationId);
+            
+            // Display HRM processing feedback
+            if (responseData.reasoning_trace) {
+                this.displayHRMProcessing(responseData);
+            }
+            
             // Don't increment messageCount here - only count user messages
         } else if (responseData.type === 'error') {
             this.addMessage('bot', 'Sorry, I encountered an error processing your message.', new Date().toISOString());
@@ -588,6 +597,131 @@ class HTTPChatManager {
                 const allButtons = parentDiv.querySelectorAll('.feedback-btn');
                 allButtons.forEach(btn => btn.disabled = false);
             }
+        }
+    }
+
+    showHRMProcessingStart() {
+        const hrmContent = document.getElementById('hrmProcessingContent');
+        if (!hrmContent) return;
+
+        hrmContent.innerHTML = `
+            <div class="text-center py-2">
+                <div class="spinner-border spinner-border-sm text-primary" role="status">
+                    <span class="visually-hidden">Processing...</span>
+                </div>
+                <p class="small mt-2 mb-0 text-primary">HRM analyzing input...</p>
+            </div>
+        `;
+    }
+
+    displayHRMProcessing(responseData) {
+        const hrmContent = document.getElementById('hrmProcessingContent');
+        if (!hrmContent) return;
+
+        const trace = responseData.reasoning_trace || [];
+        const reasoningDepth = responseData.reasoning_depth || 0;
+        const finalHighState = responseData.final_high_state || {};
+        const finalLowState = responseData.final_low_state || {};
+
+        if (trace.length === 0) {
+            hrmContent.innerHTML = `
+                <div class="text-center text-muted py-3">
+                    <i data-feather="check-circle" class="mb-2 text-success" style="width: 2rem; height: 2rem;"></i>
+                    <p class="small mb-0">Processing complete</p>
+                </div>
+            `;
+            feather.replace();
+            return;
+        }
+
+        let processingHTML = `
+            <div class="small">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-success"><i data-feather="check-circle" style="width: 12px; height: 12px;"></i> Complete</span>
+                    <span class="badge bg-info">${reasoningDepth} steps</span>
+                </div>
+                
+                <div class="progress mb-2" style="height: 4px;">
+                    <div class="progress-bar bg-success" role="progressbar" style="width: 100%"></div>
+                </div>
+                
+                <div class="mb-2">
+                    <strong>Processing Summary:</strong>
+                    <div class="mt-1">
+                        <div class="d-flex justify-content-between">
+                            <span>High-level cycles:</span>
+                            <span class="text-primary">${Math.max(...trace.map(t => t.cycle)) + 1}</span>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <span>Low-level steps:</span>
+                            <span class="text-primary">${trace.length}</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="accordion accordion-flush" id="hrmAccordion">
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button collapsed py-2" type="button" data-bs-toggle="collapse" data-bs-target="#hrmDetails">
+                                <small>View Processing Details</small>
+                            </button>
+                        </h2>
+                        <div id="hrmDetails" class="accordion-collapse collapse" data-bs-parent="#hrmAccordion">
+                            <div class="accordion-body py-2">
+        `;
+
+        // Show last few reasoning steps
+        const lastSteps = trace.slice(-3);
+        lastSteps.forEach((step, index) => {
+            const highPhase = step.high_level?.phase || 'processing';
+            const lowPhase = step.low_level?.phase || 'execution';
+            
+            processingHTML += `
+                <div class="border-start border-2 border-primary ps-2 mb-2">
+                    <div class="d-flex justify-content-between">
+                        <small><strong>Cycle ${step.cycle + 1}, Step ${step.step + 1}</strong></small>
+                        <small class="text-muted">Depth: ${step.reasoning_depth}</small>
+                    </div>
+                    <div class="row">
+                        <div class="col-6">
+                            <small class="text-muted">High-level:</small>
+                            <br><small class="text-primary">${highPhase}</small>
+                        </div>
+                        <div class="col-6">
+                            <small class="text-muted">Low-level:</small>
+                            <br><small class="text-primary">${lowPhase}</small>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+
+        processingHTML += `
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-2 pt-2 border-top">
+                    <div class="row text-center">
+                        <div class="col-6">
+                            <div class="text-muted small">Final State</div>
+                            <div class="small text-success">${finalHighState.phase || 'complete'}</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="text-muted small">Mode</div>
+                            <div class="small text-info">Hierarchical</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        hrmContent.innerHTML = processingHTML;
+        
+        // Re-initialize feather icons
+        if (typeof feather !== 'undefined') {
+            feather.replace();
         }
     }
 

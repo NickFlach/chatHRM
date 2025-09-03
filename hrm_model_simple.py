@@ -421,7 +421,14 @@ class HRMChatbot:
     
     def chat(self, user_input: str, context: Optional[Dict] = None) -> str:
         """
-        Generate response to user input
+        Generate response to user input (returns only response string for backwards compatibility)
+        """
+        result = self.chat_with_reasoning(user_input, context)
+        return result['response']
+    
+    def chat_with_reasoning(self, user_input: str, context: Optional[Dict] = None) -> Dict:
+        """
+        Generate response to user input with full reasoning trace
         """
         try:
             # Add to conversation history
@@ -435,22 +442,55 @@ class HRMChatbot:
             enhanced_context = context.copy() if context is not None else {}
             enhanced_context['conversation_history'] = self.conversation_history
             
-            # Generate response using HRM
-            response = self.model.generate(user_input, enhanced_context)
+            # Generate response using HRM with full reasoning trace
+            hrm_result = self.model.forward(user_input, enhanced_context)
             
             # Clean up response
-            response = response.strip()
+            response = hrm_result['response'].strip()
             if not response:
                 response = self._get_fallback_response(user_input)
+                # Create fallback reasoning trace
+                hrm_result = {
+                    'response': response,
+                    'reasoning_trace': [{
+                        'cycle': 0,
+                        'step': 0,
+                        'high_level': {'phase': 'fallback', 'state': 'error_recovery'},
+                        'low_level': {'phase': 'fallback', 'state': 'generating_fallback'},
+                        'reasoning_depth': 1
+                    }],
+                    'reasoning_depth': 1,
+                    'final_high_state': {'phase': 'fallback'},
+                    'final_low_state': {'phase': 'fallback'}
+                }
             
             # Add to conversation history
             self.conversation_history.append(f"<bot> {response}")
             
-            return response
+            return {
+                'response': response,
+                'reasoning_trace': hrm_result.get('reasoning_trace', []),
+                'reasoning_depth': hrm_result.get('reasoning_depth', 0),
+                'final_high_state': hrm_result.get('final_high_state', {}),
+                'final_low_state': hrm_result.get('final_low_state', {})
+            }
             
         except Exception as e:
-            logging.error(f"Error in chat: {e}")
-            return self._get_fallback_response(user_input)
+            logging.error(f"Error in chat_with_reasoning: {e}")
+            fallback_response = self._get_fallback_response(user_input)
+            return {
+                'response': fallback_response,
+                'reasoning_trace': [{
+                    'cycle': 0,
+                    'step': 0,
+                    'high_level': {'phase': 'error', 'state': 'exception_handling'},
+                    'low_level': {'phase': 'error', 'state': 'generating_fallback'},
+                    'reasoning_depth': 1
+                }],
+                'reasoning_depth': 1,
+                'final_high_state': {'phase': 'error'},
+                'final_low_state': {'phase': 'error'}
+            }
     
     def _get_fallback_response(self, user_input: str) -> str:
         """Generate fallback response when processing fails"""

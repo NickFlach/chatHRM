@@ -119,14 +119,19 @@ def send_chat_message():
             if session_id in app.chat_responses:
                 del app.chat_responses[session_id]
             
-            response = chatbot.chat(message)
+            chat_result = chatbot.chat_with_reasoning(message)
+            response = chat_result['response']
             logging.info(f"Direct chat response: {response[:100]}...")
             
             app.chat_responses[session_id] = {
                 'message': response,
                 'user_message': message,
                 'timestamp': time.time(),
-                'message_id': message_id
+                'message_id': message_id,
+                'reasoning_trace': chat_result.get('reasoning_trace', []),
+                'reasoning_depth': chat_result.get('reasoning_depth', 0),
+                'final_high_state': chat_result.get('final_high_state', {}),
+                'final_low_state': chat_result.get('final_low_state', {})
             }
             
             return jsonify({
@@ -187,7 +192,11 @@ def get_chat_response(session_id):
             'type': 'bot_response',
             'message': response_data['message'],
             'timestamp': response_data['timestamp'],
-            'conversation_id': str(response_data['conversation_id']) if response_data['conversation_id'] else None
+            'conversation_id': str(response_data['conversation_id']) if response_data['conversation_id'] else None,
+            'reasoning_trace': response_data.get('reasoning_trace', []),
+            'reasoning_depth': response_data.get('reasoning_depth', 0),
+            'final_high_state': response_data.get('final_high_state', {}),
+            'final_low_state': response_data.get('final_low_state', {})
         }
         
         # Clean up old responses after a delay to prevent memory leaks

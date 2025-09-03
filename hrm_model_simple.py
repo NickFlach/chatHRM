@@ -284,24 +284,72 @@ class SimpleHierarchicalReasoningModel:
         """Generate response based on pattern matching and context"""
         input_lower = input_text.lower()
         
-        # Match against patterns with hierarchical priority
+        # Generate substantive content based on input
+        substantive_response = self._generate_substantive_content(input_text, context)
+        
+        # Match against patterns with hierarchical priority for intro style
+        intro_response = ""
         for pattern_type, pattern_data in self.response_patterns.items():
             for pattern in pattern_data['patterns']:
                 if re.search(pattern, input_lower):
-                    response = random.choice(pattern_data['responses'])
-                    
-                    # Enhance response based on context
-                    if context:
-                        response = self._enhance_response_with_context(response, context)
-                    
-                    # Add reasoning depth information occasionally
-                    if random.random() < 0.2:  # 20% chance
-                        response += f" (Processed through {self.reasoning_depth} reasoning steps)"
-                    
-                    return response
+                    intro_response = random.choice(pattern_data['responses'])
+                    break
+            if intro_response:
+                break
         
-        # Fallback to default if no pattern matches
-        return random.choice(self.response_patterns['default']['responses'])
+        # If no pattern matches, use default intro
+        if not intro_response:
+            intro_response = random.choice(self.response_patterns['default']['responses'])
+        
+        # Combine intro with substantive content
+        if "thoughtful response" in intro_response or "multi-level processing" in intro_response:
+            # Replace the intro with actual content
+            full_response = substantive_response
+            # Add reasoning info
+            if random.random() < 0.4:  # 40% chance
+                full_response += f" (Processed through {self.reasoning_depth} reasoning steps)"
+        else:
+            # Use the pattern response as-is
+            full_response = intro_response
+            # Enhance response based on context
+            if context:
+                full_response = self._enhance_response_with_context(full_response, context)
+        
+        return full_response
+    
+    def _generate_substantive_content(self, input_text: str, context: Optional[Dict]) -> str:
+        """Generate meaningful, substantive response content"""
+        input_lower = input_text.lower()
+        
+        # Analyze input for key topics and themes
+        if any(word in input_lower for word in ['hello', 'hi', 'hey', 'greetings']):
+            return "Hello! I'm an AI assistant powered by a Hierarchical Reasoning Model. I can help you with questions, discussions, analysis, and creative tasks. What would you like to explore together?"
+        
+        elif any(word in input_lower for word in ['weather', 'climate', 'temperature']):
+            return "I don't have access to real-time weather data, but I can discuss weather patterns, climate science, or help you find reliable weather sources. Weather systems involve complex interactions between atmospheric pressure, temperature gradients, and geographical features."
+        
+        elif any(word in input_lower for word in ['help', 'assist', 'support']):
+            return "I'm here to help! I can assist with various tasks including answering questions, brainstorming ideas, analyzing problems, explaining concepts, and engaging in thoughtful discussions. My hierarchical reasoning approach allows me to break down complex topics into manageable parts. What specific area would you like assistance with?"
+        
+        elif any(word in input_lower for word in ['explain', 'how', 'what', 'why', 'when', 'where']):
+            # Extract key nouns for targeted response
+            if 'work' in input_lower:
+                return "When explaining how things work, I use my multi-level reasoning to break down complex processes into understandable components. I consider both the high-level principles and detailed mechanisms to provide comprehensive explanations. What specific system or process would you like me to explain?"
+            else:
+                return "Great question! I approach explanations by first understanding the core concepts, then building up the details systematically. My reasoning process considers multiple perspectives and tries to provide both practical and theoretical insights. Could you be more specific about what you'd like me to explain?"
+        
+        elif any(word in input_lower for word in ['ai', 'artificial intelligence', 'machine learning', 'neural']):
+            return "As an AI system, I'm particularly interested in discussing artificial intelligence! My architecture uses hierarchical reasoning principles, which means I process information at multiple levels - from high-level conceptual understanding down to detailed analysis. This approach helps me provide more thoughtful and comprehensive responses. What aspect of AI interests you most?"
+        
+        elif any(word in input_lower for word in ['science', 'research', 'study', 'analysis']):
+            return "I enjoy engaging with scientific and research topics! My hierarchical reasoning approach is well-suited for analyzing complex problems by breaking them into constituent parts, examining relationships between elements, and synthesizing insights. Whether it's exploring theoretical concepts or practical applications, I can help examine questions from multiple angles. What area of science or research would you like to explore?"
+        
+        elif len(input_text.strip()) < 10:
+            return "I notice you've sent a brief message. I'm designed to engage in substantive conversations and can provide detailed responses to complex questions. Feel free to share more about what's on your mind, ask about specific topics, or let me know how I can assist you today!"
+        
+        else:
+            # General substantive response for other inputs
+            return f"Thank you for sharing that with me. I've processed your message through my hierarchical reasoning system, considering both the explicit content and implicit context. Based on my analysis, I can offer insights, ask clarifying questions, or explore related aspects of this topic. What direction would you like our conversation to take?"
     
     def _enhance_response_with_context(self, response: str, context: Dict) -> str:
         """Enhance response based on conversation context"""

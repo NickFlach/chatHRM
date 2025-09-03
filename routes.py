@@ -94,6 +94,7 @@ def send_chat_message():
                 app.chat_responses = {}
             app.chat_responses[session_id] = {
                 'message': response,
+                'user_message': message,  # Store user message for conversation history
                 'timestamp': time.time()
             }
             
@@ -128,34 +129,29 @@ def get_chat_response(session_id):
             })
             
         response_data = app.chat_responses[session_id]
+        
+        # Check if this response has already been stored (avoid duplicates)
+        if 'conversation_id' not in response_data:
+            # First time retrieving - store in conversation history
+            conversation_id = conversation_manager.store_conversation(
+                session_id, 
+                response_data.get('user_message', "(user message)"), 
+                response_data['message']
+            )
+            # Cache the conversation ID to prevent re-storing
+            response_data['conversation_id'] = conversation_id
+        
         response = {
             'type': 'bot_response',
             'message': response_data['message'],
-            'timestamp': response_data['timestamp']
+            'timestamp': response_data['timestamp'],
+            'conversation_id': str(response_data['conversation_id']) if response_data['conversation_id'] else None
         }
         
-        if response:
-            # Store in conversation history and get conversation ID
-            conversation_id = None
-            if response.get('type') == 'bot_response':
-                conversation_id = conversation_manager.store_conversation(
-                    session_id, 
-                    response.get('user_message', "(user message)"), 
-                    response['message']
-                )
-                # Add conversation ID to response for feedback
-                if conversation_id and conversation_id > 0:
-                    response['conversation_id'] = str(conversation_id)
-            
-            return jsonify({
-                'status': 'success',
-                'response': response
-            })
-        else:
-            return jsonify({
-                'status': 'no_response',
-                'message': 'No response available'
-            })
+        return jsonify({
+            'status': 'success',
+            'response': response
+        })
             
     except Exception as e:
         logging.error(f"Error in get_chat_response: {e}")

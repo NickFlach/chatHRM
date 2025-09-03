@@ -114,6 +114,7 @@ class HRMChatbot {
         });
         
         this.socket.on('bot_response', (data) => {
+            console.log('🔥 Bot response received:', data);
             this.hideTypingIndicator();
             this.addMessage('bot', data.message, data.timestamp, data.conversation_id);
             
@@ -167,7 +168,10 @@ class HRMChatbot {
     sendMessage() {
         const message = this.elements.messageInput.value.trim();
         
+        console.log('🔥 sendMessage called with:', message, 'sessionId:', this.sessionId);
+        
         if (!message || !this.sessionId) {
+            console.log('❌ Message or session missing');
             return;
         }
         
@@ -175,6 +179,11 @@ class HRMChatbot {
         this.addMessage('user', message, new Date().toISOString());
         
         // Send to server
+        console.log('🔥 Emitting send_message:', {
+            session_id: this.sessionId,
+            message: message
+        });
+        
         this.socket.emit('send_message', {
             session_id: this.sessionId,
             message: message

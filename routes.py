@@ -66,6 +66,12 @@ def handle_connect():
     logging.info(f"Client connected")
     emit('status', {'message': 'Connected to HRM Chatbot'})
 
+@socketio.on('test_message')
+def handle_test(data):
+    """Simple test handler"""
+    logging.info(f"TEST MESSAGE RECEIVED: {data}")
+    emit('test_response', {'message': 'Test successful!'})
+
 # Note: Disconnect handler removed due to signature issues with SocketIO
 
 @socketio.on('start_session')

@@ -20,8 +20,16 @@
             console.log('Connected');
             document.getElementById('messages').innerHTML += '<p>Connected to server</p>';
             
+            // Test basic message sending first
+            socket.emit('test_message', {test: 'hello'});
+            
             // Start a session
             socket.emit('start_session');
+        });
+        
+        socket.on('test_response', function(data) {
+            console.log('Test response received:', data);
+            document.getElementById('messages').innerHTML += '<p><strong>TEST SUCCESS:</strong> ' + data.message + '</p>';
         });
         
         socket.on('session_created', function(data) {

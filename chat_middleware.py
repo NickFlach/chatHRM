@@ -37,7 +37,7 @@ class ChatMiddleware:
         def process_message():
             try:
                 # Generate HRM response
-                response = hrm_chatbot.generate_response(message)
+                response = hrm_chatbot.chat(message)
                 
                 # Queue the response
                 self.message_queues[session_id].put({

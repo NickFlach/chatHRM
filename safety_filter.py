@@ -235,6 +235,20 @@ class ConversationModerator:
         self.conversation_warnings = {}
         self.max_warnings = 3
     
+    def is_safe(self, text: str) -> bool:
+        """
+        Simple safety check method for compatibility
+        
+        Args:
+            text: Text to check for safety
+            
+        Returns:
+            True if text is safe, False otherwise
+        """
+        is_safe_input, _ = self.safety_filter.is_safe_input(text)
+        is_safe_output, _ = self.safety_filter.is_safe_output(text)
+        return is_safe_input and is_safe_output
+    
     def moderate_exchange(self, session_id: str, user_input: str, bot_response: str) -> Tuple[bool, Optional[str]]:
         """
         Moderate a complete conversation exchange

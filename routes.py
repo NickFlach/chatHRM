@@ -63,13 +63,13 @@ def get_learning_examples():
 @socketio.on('connect')
 def handle_connect():
     """Handle client connection"""
-    logging.info(f"Client connected: {request.sid}")
+    logging.info(f"Client connected")
     emit('status', {'message': 'Connected to HRM Chatbot'})
 
 @socketio.on('disconnect')
 def handle_disconnect():
     """Handle client disconnection"""
-    logging.info(f"Client disconnected: {request.sid}")
+    logging.info(f"Client disconnected")
 
 @socketio.on('start_session')
 def handle_start_session():

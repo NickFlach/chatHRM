@@ -66,10 +66,7 @@ def handle_connect():
     logging.info(f"Client connected")
     emit('status', {'message': 'Connected to HRM Chatbot'})
 
-@socketio.on('disconnect')
-def handle_disconnect():
-    """Handle client disconnection"""
-    logging.info("Client disconnected")
+# Note: Disconnect handler removed due to signature issues with SocketIO
 
 @socketio.on('start_session')
 def handle_start_session():

@@ -87,6 +87,7 @@ def handle_start_session():
 @socketio.on('send_message')
 def handle_message(data):
     """Handle incoming chat message"""
+    logging.info(f"🔥🔥🔥 SEND_MESSAGE EVENT TRIGGERED!")
     try:
         logging.info(f"🔥 MESSAGE RECEIVED: {data}")
         session_id = data.get('session_id')

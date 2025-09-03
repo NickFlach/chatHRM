@@ -2,15 +2,18 @@
 
 /* Chat Container */
 .chat-container {
-    height: calc(100vh - 80px);
-    min-height: 500px;
+    height: calc(100vh - 120px);
+    display: flex;
+    flex-direction: column;
 }
 
 .chat-messages {
+    flex: 1;
     overflow-y: auto;
-    max-height: 100%;
+    overflow-x: hidden;
     padding: 1rem;
     background: var(--bs-body-bg);
+    scroll-behavior: smooth;
 }
 
 /* Messages */

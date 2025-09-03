@@ -43,6 +43,7 @@ class ChatMiddleware:
                 self.message_queues[session_id].put({
                     'type': 'bot_response',
                     'message': response,
+                    'user_message': message,  # Include original user message
                     'timestamp': time.time(),
                     'session_id': session_id
                 })

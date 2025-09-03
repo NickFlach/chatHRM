@@ -11,7 +11,7 @@ from chat_middleware import chat_middleware
 try:
     from hrm_model import HRMChatbot
 except ImportError:
-    from hrm_model_simple import SimpleHRMChatbot as HRMChatbot
+    from hrm_model_simple import HRMChatbot
 
 from conversation_manager import ConversationManager
 from safety_filter import SafetyFilter
@@ -107,13 +107,17 @@ def get_chat_response(session_id):
         response = chat_middleware.get_response(session_id, timeout=25)
         
         if response:
-            # Store in conversation history
+            # Store in conversation history and get conversation ID
+            conversation_id = None
             if response.get('type') == 'bot_response':
-                conversation_manager.store_conversation(
+                conversation_id = conversation_manager.store_conversation(
                     session_id, 
-                    "(user message)", 
+                    response.get('user_message', "(user message)"), 
                     response['message']
                 )
+                # Add conversation ID to response for feedback
+                if conversation_id and conversation_id > 0:
+                    response['conversation_id'] = str(conversation_id)
             
             return jsonify({
                 'status': 'success',

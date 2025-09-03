@@ -149,7 +149,8 @@ class HTTPChatManager {
         this.hideTypingIndicator();
         
         if (responseData.type === 'bot_response') {
-            this.addMessage('bot', responseData.message, new Date(responseData.timestamp * 1000).toISOString());
+            const conversationId = responseData.conversation_id || null;
+            this.addMessage('bot', responseData.message, new Date(responseData.timestamp * 1000).toISOString(), conversationId);
             this.messageCount++;
             this.updateStats();
         } else if (responseData.type === 'error') {

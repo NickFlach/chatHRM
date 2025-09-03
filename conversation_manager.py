@@ -104,6 +104,28 @@ class ConversationManager:
             logging.error(f"Error retrieving conversation history: {e}")
             return []
     
+    def get_session_conversations(self, session_id: str, limit: int = 50):
+        """
+        Get conversation objects for a session (for API history endpoint)
+        
+        Args:
+            session_id: Session identifier
+            limit: Maximum number of conversations to retrieve
+            
+        Returns:
+            List of Conversation objects
+        """
+        try:
+            conversations = Conversation.query.filter_by(session_id=session_id)\
+                .order_by(Conversation.timestamp.desc())\
+                .limit(limit).all()
+            
+            return list(reversed(conversations))
+            
+        except Exception as e:
+            logging.error(f"Error retrieving session conversations: {e}")
+            return []
+    
     def record_feedback(self, conversation_id: int, feedback: int, 
                        correction: Optional[str] = None) -> bool:
         """

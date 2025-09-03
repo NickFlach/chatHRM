@@ -32,6 +32,25 @@ class HTTPChatManager {
             }
         });
 
+        // Add button event listeners
+        const clearChatBtn = document.getElementById('clearChatBtn');
+        const showStatsBtn = document.getElementById('showStatsBtn');
+        const historyBtn = document.getElementById('historyBtn');
+        const helpBtn = document.getElementById('helpBtn');
+
+        if (clearChatBtn) {
+            clearChatBtn.addEventListener('click', () => this.clearChat());
+        }
+        if (showStatsBtn) {
+            showStatsBtn.addEventListener('click', () => this.showDetailedStats());
+        }
+        if (historyBtn) {
+            historyBtn.addEventListener('click', () => this.showHistory());
+        }
+        if (helpBtn) {
+            helpBtn.addEventListener('click', () => this.showHelp());
+        }
+
         // Update sidebar with session info (after initialization)
         setTimeout(() => this.updateSidebar(), 100);
         
@@ -227,6 +246,252 @@ class HTTPChatManager {
 
     delay(ms) {
         return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    clearChat() {
+        // Clear the chat messages display
+        const welcomeMessage = `
+            <div class="text-center text-muted py-4">
+                <i data-feather="message-circle" style="width: 3rem; height: 3rem;"></i>
+                <p class="mt-2">Start a conversation with the HRM Chatbot</p>
+            </div>
+        `;
+        this.elements.chatMessages.innerHTML = welcomeMessage;
+        
+        // Re-initialize feather icons
+        if (typeof feather !== 'undefined') {
+            feather.replace();
+        }
+        
+        // Reset counters
+        this.messageCount = 0;
+        this.feedbackCount = 0;
+        this.updateStats();
+        
+        // Add initial message
+        setTimeout(() => {
+            this.addMessage('bot', 'Chat cleared! I\'m ready for a fresh conversation. How can I help you today?', new Date().toISOString());
+        }, 500);
+    }
+    
+    showDetailedStats() {
+        const modal = this.createModal('Detailed Statistics', `
+            <div class="row">
+                <div class="col-md-6">
+                    <h6><i data-feather="activity" class="me-2"></i>Session Stats</h6>
+                    <ul class="list-unstyled">
+                        <li><strong>Messages Sent:</strong> ${this.messageCount}</li>
+                        <li><strong>Feedback Given:</strong> ${this.feedbackCount}</li>
+                        <li><strong>Session ID:</strong> ${this.sessionId.substring(0, 12)}...</li>
+                        <li><strong>Connection:</strong> <span class="badge bg-success">HTTP Active</span></li>
+                    </ul>
+                </div>
+                <div class="col-md-6">
+                    <h6><i data-feather="cpu" class="me-2"></i>HRM Model Stats</h6>
+                    <ul class="list-unstyled">
+                        <li><strong>Architecture:</strong> Hierarchical Reasoning</li>
+                        <li><strong>Parameters:</strong> ~27M (CPU optimized)</li>
+                        <li><strong>Reasoning Cycles:</strong> 8 high-level</li>
+                        <li><strong>Processing Steps:</strong> 16 per cycle</li>
+                        <li><strong>Max Reasoning Depth:</strong> 128 steps</li>
+                    </ul>
+                </div>
+            </div>
+            <hr>
+            <div class="row">
+                <div class="col-12">
+                    <h6><i data-feather="shield" class="me-2"></i>Safety & Learning</h6>
+                    <ul class="list-unstyled">
+                        <li><strong>Content Filtering:</strong> Active (PII, toxic content)</li>
+                        <li><strong>Learning Mode:</strong> Continuous from feedback</li>
+                        <li><strong>Response Safety:</strong> Multi-layer validation</li>
+                        <li><strong>Context Preservation:</strong> 10 message history</li>
+                    </ul>
+                </div>
+            </div>
+        `);
+        this.showModal(modal);
+    }
+    
+    async showHistory() {
+        try {
+            // Fetch conversation history from server
+            const response = await fetch(`/api/chat/history/${this.sessionId}`);
+            let historyData;
+            
+            if (response.ok) {
+                historyData = await response.json();
+            } else {
+                historyData = { conversations: [], total: 0 };
+            }
+            
+            let historyContent = '';
+            if (historyData.conversations && historyData.conversations.length > 0) {
+                historyContent = `
+                    <div class="mb-3">
+                        <small class="text-muted">Found ${historyData.total} conversation(s) in this session</small>
+                    </div>
+                `;
+                
+                historyData.conversations.forEach((conv, index) => {
+                    const timestamp = new Date(conv.timestamp).toLocaleString();
+                    const feedback = conv.feedback_score ? 
+                        (conv.feedback_score > 0 ? '<span class="badge bg-success">👍</span>' : '<span class="badge bg-danger">👎</span>') : 
+                        '<span class="badge bg-secondary">No feedback</span>';
+                    
+                    historyContent += `
+                        <div class="card mb-2">
+                            <div class="card-body py-2">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div class="flex-grow-1">
+                                        <strong>You:</strong> ${this.escapeHtml(conv.user_message.substring(0, 100))}${conv.user_message.length > 100 ? '...' : ''}
+                                        <br>
+                                        <strong>Bot:</strong> ${this.escapeHtml(conv.bot_response.substring(0, 100))}${conv.bot_response.length > 100 ? '...' : ''}
+                                    </div>
+                                    <div class="ms-2 text-end">
+                                        ${feedback}
+                                        <br>
+                                        <small class="text-muted">${timestamp}</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+            } else {
+                historyContent = `
+                    <div class="text-center text-muted py-4">
+                        <i data-feather="clock" style="width: 2rem; height: 2rem;"></i>
+                        <p class="mt-2">No conversation history found for this session.</p>
+                        <p><small>Start chatting to build your history!</small></p>
+                    </div>
+                `;
+            }
+            
+            const modal = this.createModal('Conversation History', historyContent);
+            this.showModal(modal);
+            
+        } catch (error) {
+            console.error('Error fetching history:', error);
+            const modal = this.createModal('Conversation History', `
+                <div class="text-center text-muted py-4">
+                    <i data-feather="alert-circle" style="width: 2rem; height: 2rem;"></i>
+                    <p class="mt-2">Unable to load conversation history.</p>
+                    <p><small>Error: ${error.message}</small></p>
+                </div>
+            `);
+            this.showModal(modal);
+        }
+    }
+    
+    showHelp() {
+        const helpContent = `
+            <div class="row">
+                <div class="col-12">
+                    <h6><i data-feather="info" class="me-2"></i>About HRM Chatbot</h6>
+                    <p>This chatbot uses a <strong>Hierarchical Reasoning Model (HRM)</strong> that processes information at multiple levels for more thoughtful responses.</p>
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-6">
+                    <h6><i data-feather="message-square" class="me-2"></i>How to Chat</h6>
+                    <ul class="small">
+                        <li><strong>Type naturally</strong> - Ask questions, share thoughts, or start discussions</li>
+                        <li><strong>Use feedback</strong> - Give thumbs up/down on responses to help me learn</li>
+                        <li><strong>Be specific</strong> - Detailed questions get better answers</li>
+                        <li><strong>Context matters</strong> - I remember our conversation history</li>
+                    </ul>
+                </div>
+                <div class="col-md-6">
+                    <h6><i data-feather="cpu" class="me-2"></i>Technical Features</h6>
+                    <ul class="small">
+                        <li><strong>27M parameters</strong> optimized for CPU inference</li>
+                        <li><strong>8 reasoning cycles</strong> with 16 steps each</li>
+                        <li><strong>Real-time processing</strong> via HTTP polling</li>
+                        <li><strong>Safety filtering</strong> for content and PII protection</li>
+                    </ul>
+                </div>
+            </div>
+            
+            <hr>
+            
+            <div class="row">
+                <div class="col-md-6">
+                    <h6><i data-feather="zap" class="me-2"></i>What I Can Help With</h6>
+                    <ul class="small">
+                        <li>Answer questions and explain concepts</li>
+                        <li>Brainstorm ideas and solutions</li>
+                        <li>Analyze problems step-by-step</li>
+                        <li>Engage in thoughtful discussions</li>
+                        <li>Provide multiple perspectives on topics</li>
+                    </ul>
+                </div>
+                <div class="col-md-6">
+                    <h6><i data-feather="settings" class="me-2"></i>Available Commands</h6>
+                    <ul class="small">
+                        <li><strong>Clear Chat</strong> - Start a fresh conversation</li>
+                        <li><strong>Stats</strong> - View detailed system information</li>
+                        <li><strong>History</strong> - Review past conversations</li>
+                        <li><strong>Help</strong> - Show this help information</li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div class="alert alert-info mt-3">
+                <small><i data-feather="lightbulb" class="me-2"></i>
+                <strong>Tip:</strong> I learn from your feedback! Use the thumbs up/down buttons on my responses to help me improve over time.</small>
+            </div>
+        `;
+        
+        const modal = this.createModal('Help & Information', helpContent);
+        this.showModal(modal);
+    }
+    
+    createModal(title, content) {
+        return `
+            <div class="modal fade" tabindex="-1" id="dynamicModal">
+                <div class="modal-dialog modal-lg">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">${title}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            ${content}
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+    
+    showModal(modalHtml) {
+        // Remove existing dynamic modal if any
+        const existingModal = document.getElementById('dynamicModal');
+        if (existingModal) {
+            existingModal.remove();
+        }
+        
+        // Add modal to DOM
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+        
+        // Initialize and show modal
+        const modal = new bootstrap.Modal(document.getElementById('dynamicModal'));
+        modal.show();
+        
+        // Re-initialize feather icons in the modal
+        if (typeof feather !== 'undefined') {
+            feather.replace();
+        }
+        
+        // Clean up when modal is hidden
+        document.getElementById('dynamicModal').addEventListener('hidden.bs.modal', function() {
+            this.remove();
+        });
     }
 
     destroy() {

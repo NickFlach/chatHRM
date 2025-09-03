@@ -132,6 +132,38 @@ def get_chat_response(session_id):
             'error': str(e)
         }), 500
 
+@app.route('/api/chat/history/<session_id>')
+def get_chat_history(session_id):
+    """Get conversation history for a session"""
+    try:
+        # Get conversations for this session
+        conversations = conversation_manager.get_session_conversations(session_id)
+        
+        # Format conversations for display
+        formatted_conversations = []
+        for conv in conversations:
+            formatted_conversations.append({
+                'user_message': conv.user_message,
+                'bot_response': conv.bot_response,
+                'timestamp': conv.timestamp.isoformat() if conv.timestamp else None,
+                'feedback_score': conv.feedback_score
+            })
+        
+        return jsonify({
+            'status': 'success',
+            'conversations': formatted_conversations,
+            'total': len(formatted_conversations)
+        })
+        
+    except Exception as e:
+        logging.error(f"Error getting chat history: {e}")
+        return jsonify({
+            'status': 'error',
+            'error': str(e),
+            'conversations': [],
+            'total': 0
+        }), 500
+
 # All SocketIO handlers are disabled for HTTP-only Gunicorn compatibility
 # The middleware and HTTP API endpoints above handle all chat functionality
 

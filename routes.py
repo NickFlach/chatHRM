@@ -14,6 +14,8 @@ try:
 except ImportError:
     from hrm_model_simple import HRMChatbot
 
+from conversation_ai import ConversationalAI
+
 from conversation_manager import ConversationManager
 from safety_filter import SafetyFilter
 
@@ -21,6 +23,7 @@ from safety_filter import SafetyFilter
 conversation_manager = ConversationManager()
 moderator = SafetyFilter()
 chatbot = HRMChatbot()
+conversation_ai = ConversationalAI()
 
 @app.route('/')
 def index():
@@ -69,6 +72,51 @@ def get_learning_examples():
     except Exception as e:
         logging.error(f"Error getting learning examples: {e}")
         return jsonify({'error': 'Unable to retrieve learning examples'}), 500
+
+@app.route('/api/system-prompt', methods=['GET'])
+def get_system_prompt():
+    """Get the current system prompt"""
+    try:
+        return jsonify({
+            'status': 'success',
+            'system_prompt': conversation_ai.get_system_prompt()
+        })
+    except Exception as e:
+        logging.error(f"Error getting system prompt: {e}")
+        return jsonify({'error': 'Unable to retrieve system prompt'}), 500
+
+@app.route('/api/system-prompt', methods=['POST'])
+def update_system_prompt():
+    """Update the system prompt"""
+    try:
+        data = request.get_json()
+        new_prompt = data.get('system_prompt', '').strip()
+        
+        if not new_prompt:
+            return jsonify({
+                'status': 'error',
+                'error': 'System prompt cannot be empty'
+            }), 400
+        
+        success = conversation_ai.update_system_prompt(new_prompt)
+        
+        if success:
+            return jsonify({
+                'status': 'success',
+                'message': 'System prompt updated successfully'
+            })
+        else:
+            return jsonify({
+                'status': 'error',
+                'error': 'Failed to update system prompt'
+            }), 500
+            
+    except Exception as e:
+        logging.error(f"Error updating system prompt: {e}")
+        return jsonify({
+            'status': 'error',
+            'error': str(e)
+        }), 500
 
 # New Gunicorn-Compatible Chat API
 @app.route('/api/chat/send', methods=['POST'])
@@ -119,9 +167,10 @@ def send_chat_message():
             if session_id in app.chat_responses:
                 del app.chat_responses[session_id]
             
-            chat_result = chatbot.chat_with_reasoning(message)
+            # Use the new conversational AI system with HRM integration
+            chat_result = conversation_ai.generate_response(message)
             response = chat_result['response']
-            logging.info(f"Direct chat response: {response[:100]}...")
+            logging.info(f"Conversational AI response: {response[:100]}...")
             
             app.chat_responses[session_id] = {
                 'message': response,

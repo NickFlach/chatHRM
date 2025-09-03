@@ -42,6 +42,7 @@ task = "shell.exec"
 args = "uv add torch transformers flask-socketio numpy"
 
 [agent]
+integrations = ["python_openai==1.0.0"]
 
 [[ports]]
 localPort = 5000

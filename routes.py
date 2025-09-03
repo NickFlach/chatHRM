@@ -167,10 +167,10 @@ def send_chat_message():
             if session_id in app.chat_responses:
                 del app.chat_responses[session_id]
             
-            # Use the new conversational AI system with HRM integration
-            chat_result = conversation_ai.generate_response(message)
+            # Use the original HRM model to generate true hierarchical intelligence
+            chat_result = chatbot.chat_with_reasoning(message)
             response = chat_result['response']
-            logging.info(f"Conversational AI response: {response[:100]}...")
+            logging.info(f"HRM-generated response: {response[:100]}...")
             
             app.chat_responses[session_id] = {
                 'message': response,

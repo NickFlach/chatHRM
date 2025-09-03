@@ -1,9 +1,10 @@
 import json
 import logging
 from datetime import datetime
-from flask import render_template, request, jsonify, session
+from flask import render_template, request, jsonify, session, Response
 from flask_socketio import emit, disconnect
 from app import app, socketio, db
+from chat_middleware import chat_middleware
 try:
     from hrm_model import HRMChatbot
 except ImportError:
@@ -27,6 +28,9 @@ def chat_page():
     # Create new session if not exists
     if 'session_id' not in session:
         session['session_id'] = conversation_manager.create_session()
+    
+    # Initialize middleware session
+    chat_middleware.create_session(session['session_id'])
     
     return render_template('chat.html', session_id=session['session_id'])
 
@@ -60,6 +64,69 @@ def get_learning_examples():
     except Exception as e:
         logging.error(f"Error getting learning examples: {e}")
         return jsonify({'error': 'Unable to retrieve learning examples'}), 500
+
+# New Gunicorn-Compatible Chat API
+@app.route('/api/chat/send', methods=['POST'])
+def send_chat_message():
+    """Send message via HTTP (Gunicorn compatible)"""
+    try:
+        data = request.get_json()
+        session_id = data.get('session_id')
+        message = data.get('message', '').strip()
+        
+        if not session_id or not message:
+            return jsonify({
+                'status': 'error',
+                'error': 'Missing session_id or message'
+            }), 400
+        
+        # Process message through middleware
+        result = chat_middleware.send_message(session_id, message, chatbot)
+        
+        return jsonify({
+            'status': 'success',
+            'message': 'Message sent for processing'
+        })
+        
+    except Exception as e:
+        logging.error(f"Error in send_chat_message: {e}")
+        return jsonify({
+            'status': 'error',
+            'error': str(e)
+        }), 500
+
+@app.route('/api/chat/response/<session_id>')
+def get_chat_response(session_id):
+    """Get response via long polling (Gunicorn compatible)"""
+    try:
+        # Get response with 25 second timeout
+        response = chat_middleware.get_response(session_id, timeout=25)
+        
+        if response:
+            # Store in conversation history
+            if response.get('type') == 'bot_response':
+                conversation_manager.store_conversation(
+                    session_id, 
+                    "(user message)", 
+                    response['message']
+                )
+            
+            return jsonify({
+                'status': 'success',
+                'response': response
+            })
+        else:
+            return jsonify({
+                'status': 'no_response',
+                'message': 'No response available'
+            })
+            
+    except Exception as e:
+        logging.error(f"Error in get_chat_response: {e}")
+        return jsonify({
+            'status': 'error',
+            'error': str(e)
+        }), 500
 
 @socketio.on('connect')
 def handle_connect():

@@ -7,6 +7,8 @@ class HTTPChatManager {
         this.sessionId = sessionId;
         this.isPolling = false;
         this.pollController = null;
+        this.waitingForResponse = false;
+        this.pollStartTime = null;
         this.init();
     }
 
@@ -63,18 +65,20 @@ class HTTPChatManager {
 
     async sendMessage() {
         const message = this.elements.messageInput.value.trim();
-        if (!message) return;
+        if (!message || this.waitingForResponse) return;
 
         // Add user message to chat
         this.addMessage('user', message, new Date().toISOString());
         this.elements.messageInput.value = '';
         
-        // Update message count
+        // Update message count (only for user messages)
         this.messageCount++;
         this.updateStats();
         
-        // Show typing indicator
+        // Show typing indicator and start waiting
         this.showTypingIndicator();
+        this.waitingForResponse = true;
+        this.pollStartTime = Date.now();
 
         try {
             // Send message via HTTP API
@@ -101,6 +105,7 @@ class HTTPChatManager {
         } catch (error) {
             console.error('Error sending message:', error);
             this.hideTypingIndicator();
+            this.waitingForResponse = false;
             this.addMessage('bot', 'Sorry, I encountered an error. Please try again.', new Date().toISOString());
         }
     }
@@ -108,9 +113,16 @@ class HTTPChatManager {
     async startPolling() {
         if (this.isPolling) return;
         this.isPolling = true;
+        this.waitingForResponse = false;
 
         while (this.isPolling) {
             try {
+                // Only poll if we're waiting for a response
+                if (!this.waitingForResponse) {
+                    await this.delay(1000);
+                    continue;
+                }
+
                 this.pollController = new AbortController();
                 
                 const response = await fetch(`/api/chat/response/${this.sessionId}`, {
@@ -119,7 +131,8 @@ class HTTPChatManager {
 
                 if (!response.ok) {
                     if (response.status === 404) {
-                        // Session might not exist, continue polling
+                        // Session might not exist, stop waiting
+                        this.waitingForResponse = false;
                         await this.delay(2000);
                         continue;
                     }
@@ -130,9 +143,16 @@ class HTTPChatManager {
                 
                 if (result.status === 'success' && result.response) {
                     this.handleResponse(result.response);
+                    this.waitingForResponse = false;
                 } else if (result.status === 'no_response') {
-                    // No response yet, continue polling
+                    // No response yet, but stop aggressive polling after 30 seconds
+                    if (this.pollStartTime && Date.now() - this.pollStartTime > 30000) {
+                        this.waitingForResponse = false;
+                        this.hideTypingIndicator();
+                    }
                 }
+
+                await this.delay(1000); // Reasonable polling interval
 
             } catch (error) {
                 if (error.name === 'AbortError') {
@@ -140,7 +160,9 @@ class HTTPChatManager {
                     break;
                 }
                 console.error('Polling error:', error);
-                await this.delay(3000); // Wait before retrying
+                this.waitingForResponse = false;
+                this.hideTypingIndicator();
+                await this.delay(3000);
             }
         }
     }
@@ -151,8 +173,7 @@ class HTTPChatManager {
         if (responseData.type === 'bot_response') {
             const conversationId = responseData.conversation_id || null;
             this.addMessage('bot', responseData.message, new Date(responseData.timestamp * 1000).toISOString(), conversationId);
-            this.messageCount++;
-            this.updateStats();
+            // Don't increment messageCount here - only count user messages
         } else if (responseData.type === 'error') {
             this.addMessage('bot', 'Sorry, I encountered an error processing your message.', new Date().toISOString());
         }

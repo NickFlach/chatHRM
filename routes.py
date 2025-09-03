@@ -146,7 +146,7 @@ def get_chat_history(session_id):
                 'user_message': conv.user_message,
                 'bot_response': conv.bot_response,
                 'timestamp': conv.timestamp.isoformat() if conv.timestamp else None,
-                'feedback_score': conv.feedback_score
+                'feedback_score': conv.user_feedback
             })
         
         return jsonify({
@@ -162,6 +162,51 @@ def get_chat_history(session_id):
             'error': str(e),
             'conversations': [],
             'total': 0
+        }), 500
+
+@app.route('/api/feedback', methods=['POST'])
+def submit_feedback():
+    """Submit feedback for a conversation"""
+    try:
+        data = request.get_json()
+        conversation_id = data.get('conversation_id')
+        feedback = data.get('feedback')  # 1 for positive, -1 for negative
+        
+        if not conversation_id or feedback is None:
+            return jsonify({
+                'status': 'error',
+                'error': 'Missing conversation_id or feedback'
+            }), 400
+        
+        # Skip temp conversation IDs
+        if conversation_id == 'temp':
+            return jsonify({
+                'status': 'success',
+                'message': 'Feedback recorded (temporary)'
+            })
+        
+        # Record feedback
+        success = conversation_manager.record_feedback(
+            int(conversation_id), 
+            feedback
+        )
+        
+        if success:
+            return jsonify({
+                'status': 'success',
+                'message': 'Feedback recorded successfully'
+            })
+        else:
+            return jsonify({
+                'status': 'error',
+                'error': 'Failed to record feedback'
+            }), 500
+            
+    except Exception as e:
+        logging.error(f"Error submitting feedback: {e}")
+        return jsonify({
+            'status': 'error',
+            'error': str(e)
         }), 500
 
 # All SocketIO handlers are disabled for HTTP-only Gunicorn compatibility

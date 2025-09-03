@@ -170,18 +170,17 @@ class HTTPChatManager {
             <div class="message-content">
                 <div class="message-text">${this.escapeHtml(content)}</div>
                 <div class="message-time">${time}</div>
-            </div>
-            ${sender === 'bot' && conversationId ? `
-            <div class="feedback-buttons" data-conversation-id="${conversationId}">
-                <button class="btn btn-sm btn-outline-success feedback-btn" data-feedback="positive" title="Helpful response">
-                    <i data-feather="thumbs-up"></i>
-                </button>
-                <button class="btn btn-sm btn-outline-danger feedback-btn" data-feedback="negative" title="Not helpful">
-                    <i data-feather="thumbs-down"></i>
-                </button>
-            </div>
-            ` : ''}
-        `;
+                ${sender === 'bot' ? `
+                    <div class="message-actions mt-2">
+                        <button class="btn btn-sm btn-outline-success me-1 feedback-btn" data-feedback="1" data-conversation-id="${conversationId || 'temp'}">
+                            <i data-feather="thumbs-up" style="width: 14px; height: 14px;"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-danger feedback-btn" data-feedback="-1" data-conversation-id="${conversationId || 'temp'}">
+                            <i data-feather="thumbs-down" style="width: 14px; height: 14px;"></i>
+                        </button>
+                    </div>
+                ` : ''}
+            </div>`;
 
         this.elements.chatMessages.appendChild(messageDiv);
         
@@ -192,6 +191,17 @@ class HTTPChatManager {
         if (typeof feather !== 'undefined') {
             feather.replace();
         }
+        
+        // Add event listeners for feedback buttons
+        const feedbackButtons = messageDiv.querySelectorAll('.feedback-btn');
+        feedbackButtons.forEach(button => {
+            button.addEventListener('click', (e) => {
+                e.preventDefault();
+                const feedback = parseInt(button.getAttribute('data-feedback'));
+                const convId = button.getAttribute('data-conversation-id');
+                this.submitFeedback(convId, feedback, button);
+            });
+        });
     }
 
     showTypingIndicator() {
@@ -439,7 +449,7 @@ class HTTPChatManager {
             </div>
             
             <div class="alert alert-info mt-3">
-                <small><i data-feather="lightbulb" class="me-2"></i>
+                <small><i data-feather="info" class="me-2"></i>
                 <strong>Tip:</strong> I learn from your feedback! Use the thumbs up/down buttons on my responses to help me improve over time.</small>
             </div>
         `;
@@ -492,6 +502,71 @@ class HTTPChatManager {
         document.getElementById('dynamicModal').addEventListener('hidden.bs.modal', function() {
             this.remove();
         });
+    }
+    
+    async submitFeedback(conversationId, feedback, buttonElement) {
+        try {
+            // Disable the feedback buttons to prevent double-clicking
+            const parentDiv = buttonElement.closest('.message-actions');
+            if (parentDiv) {
+                const allButtons = parentDiv.querySelectorAll('.feedback-btn');
+                allButtons.forEach(btn => btn.disabled = true);
+            }
+            
+            // Send feedback to server
+            const response = await fetch('/api/feedback', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    conversation_id: conversationId,
+                    feedback: feedback
+                })
+            });
+            
+            if (response.ok) {
+                // Update feedback count
+                this.feedbackCount++;
+                this.updateStats();
+                
+                // Visual feedback - change button appearance
+                if (feedback === 1) {
+                    buttonElement.classList.remove('btn-outline-success');
+                    buttonElement.classList.add('btn-success');
+                } else {
+                    buttonElement.classList.remove('btn-outline-danger');
+                    buttonElement.classList.add('btn-danger');
+                }
+                
+                // Show success message briefly
+                const originalText = buttonElement.innerHTML;
+                buttonElement.innerHTML = feedback === 1 ? '✓' : '✗';
+                setTimeout(() => {
+                    buttonElement.innerHTML = originalText;
+                    if (typeof feather !== 'undefined') {
+                        feather.replace();
+                    }
+                }, 1000);
+                
+            } else {
+                // Re-enable buttons on error
+                if (parentDiv) {
+                    const allButtons = parentDiv.querySelectorAll('.feedback-btn');
+                    allButtons.forEach(btn => btn.disabled = false);
+                }
+                console.error('Failed to submit feedback');
+            }
+            
+        } catch (error) {
+            console.error('Error submitting feedback:', error);
+            // Re-enable buttons on error
+            const parentDiv = buttonElement.closest('.message-actions');
+            if (parentDiv) {
+                const allButtons = parentDiv.querySelectorAll('.feedback-btn');
+                allButtons.forEach(btn => btn.disabled = false);
+            }
+        }
     }
 
     destroy() {

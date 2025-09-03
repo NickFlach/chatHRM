@@ -1,5 +1,6 @@
 import json
 import logging
+from datetime import datetime
 from flask import render_template, request, jsonify, session
 from flask_socketio import emit, disconnect
 from app import app, socketio, db
@@ -103,18 +104,50 @@ def handle_message(data):
             emit('error', {'message': 'Invalid message data'})
             return
             
-        # SIMPLIFIED RESPONSE FOR TESTING
-        simple_response = f"Hello! You said: {user_message}. I'm the HRM chatbot and I'm working!"
+        # Check if session is blocked
+        if moderator.is_session_blocked(session_id):
+            emit('bot_response', {
+                'message': "This session has been temporarily restricted due to safety concerns.",
+                'session_id': session_id,
+                'timestamp': datetime.utcnow().isoformat() + 'Z'
+            })
+            return
+
+        # Safety check for user message
+        if not moderator.is_safe(user_message):
+            blocked_msg = "I can't respond to that message. Please try something else."
+            logging.warning(f"Unsafe message blocked: '{user_message}' -> {blocked_msg}")
+            emit('bot_response', {
+                'message': blocked_msg,
+                'session_id': session_id,
+                'timestamp': datetime.utcnow().isoformat() + 'Z'
+            })
+            return
+
+        # Get conversation context
+        context = conversation_manager.get_session_context(session_id)
         
-        logging.info(f"🔥 Sending response: {simple_response}")
+        # Generate response using HRM model
+        bot_response = chatbot.chat(user_message, context)
+        
+        # Safety check for bot response
+        if not moderator.is_safe(bot_response):
+            logging.warning(f"Unsafe bot response filtered: '{bot_response}'")
+            bot_response = "I apologize, but I cannot provide that response. Let's talk about something else."
+        
+        logging.info(f"🔥 Generated HRM response: {bot_response}")
+        
+        # Store conversation
+        conversation_id = conversation_manager.store_conversation(
+            session_id, user_message, bot_response
+        )
         
         emit('bot_response', {
-            'message': simple_response,
+            'message': bot_response,
             'session_id': session_id,
-            'timestamp': '2025-09-03T14:57:00Z'
+            'conversation_id': conversation_id,
+            'timestamp': datetime.utcnow().isoformat() + 'Z'
         })
-        
-        return
         
         # Check if session is blocked
         if moderator.is_session_blocked(session_id):

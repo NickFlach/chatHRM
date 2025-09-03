@@ -122,7 +122,7 @@ class HTTPChatManager {
             try {
                 // Only poll if we're waiting for a response
                 if (!this.waitingForResponse) {
-                    await this.delay(1000);
+                    await this.delay(500);
                     continue;
                 }
 
@@ -155,7 +155,7 @@ class HTTPChatManager {
                     }
                 }
 
-                await this.delay(1000); // Reasonable polling interval
+                await this.delay(500); // Faster polling interval for better responsiveness
 
             } catch (error) {
                 if (error.name === 'AbortError') {
@@ -171,6 +171,7 @@ class HTTPChatManager {
     }
 
     handleResponse(responseData) {
+        console.log('Received response:', responseData);
         this.hideTypingIndicator();
         
         if (responseData.type === 'bot_response') {
@@ -179,7 +180,10 @@ class HTTPChatManager {
             
             // Display HRM processing feedback
             if (responseData.reasoning_trace) {
+                console.log('Displaying HRM processing with', responseData.reasoning_trace.length, 'steps');
                 this.displayHRMProcessing(responseData);
+            } else {
+                console.log('No reasoning trace found in response');
             }
             
             // Don't increment messageCount here - only count user messages
@@ -601,8 +605,12 @@ class HTTPChatManager {
     }
 
     showHRMProcessingStart() {
+        console.log('Starting HRM processing display');
         const hrmContent = document.getElementById('hrmProcessingContent');
-        if (!hrmContent) return;
+        if (!hrmContent) {
+            console.log('HRM content element not found!');
+            return;
+        }
 
         hrmContent.innerHTML = `
             <div class="text-center py-2">

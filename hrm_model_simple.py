@@ -325,7 +325,7 @@ class SimpleHierarchicalReasoningModel:
         if foundation_knowledge:
             safe_context = context if context is not None else {}
             intelligent_response = foundation_knowledge.get_intelligent_response(input_text, safe_context)
-            if intelligent_response and "I'm processing your message" not in intelligent_response:
+            if intelligent_response:  # Always use foundation knowledge if available
                 return intelligent_response
         
         # Enhanced content generation based on input analysis

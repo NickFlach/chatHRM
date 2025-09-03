@@ -208,8 +208,11 @@ class HRMFoundationKnowledge:
         if any(word in input_lower for word in ['creative', 'creativity', 'brainstorm']):
             return "Creativity emerges from the interplay between structured thinking and flexible exploration - exactly how my hierarchical reasoning operates! At the high level, creativity involves connecting seemingly unrelated ideas and exploring novel possibilities. At the detailed level, it requires systematic experimentation and refinement. Try this approach: 1) Expose yourself to diverse inputs and perspectives, 2) Allow time for unstructured thinking and idea generation, 3) Combine ideas from different domains systematically, 4) Test and refine your creative ideas through feedback. What type of creative challenge are you facing?"
             
-        # Default intelligent response
-        return None  # Let the model handle it with its own patterns
+        # Default intelligent response for general messages
+        if len(input_text.strip()) < 10:
+            return "I notice you've sent a brief message. I'm designed for substantive conversations and can help with complex questions, explanations, problem-solving, and thoughtful discussions. What would you like to explore together?"
+        else:
+            return "I'm ready to help with whatever you'd like to discuss! My hierarchical reasoning approach allows me to tackle complex topics, provide detailed explanations, solve problems, or engage in creative thinking. What's on your mind today?"
     
     def _identify_relevant_domains(self, text: str) -> List[str]:
         """Identify relevant knowledge domains from input text"""

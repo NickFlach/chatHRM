@@ -20,6 +20,7 @@ from conversation_manager import ConversationManager
 from safety_filter import SafetyFilter
 from memory_system import memory_system
 from domain_specialist import domain_system
+from zkp_identity import zkp_identity_system
 
 # Initialize components
 conversation_manager = ConversationManager()
@@ -448,3 +449,62 @@ def export_conversation():
     except Exception as e:
         logging.error(f"Error exporting conversation: {e}")
         return jsonify({'error': str(e)}), 500
+
+@app.route('/api/zkp-identity', methods=['POST'])
+def zkp_identity():
+    """Handle zero-knowledge proof identity verification"""
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({'error': 'No data provided'}), 400
+        
+        behavioral_signature = data.get('behavioral_signature', {})
+        session_data = data.get('session_data', {})
+        
+        # Add current message to session data
+        current_message = request.form.get('message') or session_data.get('current_message', '')
+        session_data['current_message'] = current_message
+        session_data['conversation_history'] = []  # Would get from session
+        
+        # Identify user using ZKP
+        identity_commitment, handle, confidence = zkp_identity_system.identify_user(session_data)
+        
+        return jsonify({
+            'status': 'success',
+            'identity_commitment': identity_commitment,
+            'handle': handle,
+            'confidence': round(confidence, 3),
+            'is_new_user': confidence >= 0.95,  # New identity if very high confidence
+            'privacy_preserved': True
+        })
+    
+    except Exception as e:
+        logging.error(f"Error in ZKP identity: {e}")
+        return jsonify({'error': 'Identity processing failed'}), 500
+
+@app.route('/api/zkp-new-handle', methods=['POST'])
+def zkp_new_handle():
+    """Generate new disposable handle for existing identity"""
+    try:
+        data = request.get_json()
+        if not data or 'identity_commitment' not in data:
+            return jsonify({'error': 'Identity commitment required'}), 400
+        
+        identity_commitment = data['identity_commitment']
+        desired_handle = data.get('desired_handle')
+        
+        # Generate new handle for this identity
+        new_handle = zkp_identity_system.handle_manager.generate_handle(
+            identity_commitment, desired_handle
+        )
+        
+        return jsonify({
+            'status': 'success',
+            'new_handle': new_handle,
+            'identity_commitment': identity_commitment[:16] + '...',  # Truncated for security
+            'privacy_preserved': True
+        })
+    
+    except Exception as e:
+        logging.error(f"Error generating new handle: {e}")
+        return jsonify({'error': 'Handle generation failed'}), 500

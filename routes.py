@@ -18,6 +18,8 @@ from conversation_ai import ConversationalAI
 
 from conversation_manager import ConversationManager
 from safety_filter import SafetyFilter
+from memory_system import memory_system
+from domain_specialist import domain_system
 
 # Initialize components
 conversation_manager = ConversationManager()
@@ -167,10 +169,24 @@ def send_chat_message():
             if session_id in app.chat_responses:
                 del app.chat_responses[session_id]
             
-            # Use the original HRM model to generate true hierarchical intelligence
-            chat_result = chatbot.chat_with_reasoning(message)
+            # Get memory-enhanced context
+            base_context = conversation_manager.get_session_context(session_id)
+            enhanced_context = memory_system.get_memory_enhanced_context(session_id, base_context)
+            
+            # Use the original HRM model with enhanced context
+            chat_result = chatbot.chat_with_reasoning(message, enhanced_context)
             response = chat_result['response']
             logging.info(f"HRM-generated response: {response[:100]}...")
+            
+            # Update memory system with conversation data
+            conversation_data = {
+                'user_message': message,
+                'bot_response': response,
+                'reasoning_trace': chat_result.get('reasoning_trace', []),
+                'session_id': session_id,
+                'timestamp': datetime.now().isoformat()
+            }
+            memory_system.update_user_memory(session_id, conversation_data)
             
             app.chat_responses[session_id] = {
                 'message': response,
@@ -374,3 +390,61 @@ def cleanup_worker():
 # Start cleanup worker
 cleanup_thread = threading.Thread(target=cleanup_worker, daemon=True)
 cleanup_thread.start()
+
+@app.route('/api/system-prompt', methods=['GET', 'POST'])
+def system_prompt():
+    """Get or update system prompt"""
+    if request.method == 'GET':
+        # Return current system prompt
+        default_prompt = "You are a helpful AI assistant powered by a Hierarchical Reasoning Model."
+        current_prompt = session.get('system_prompt', default_prompt)
+        return jsonify({
+            'status': 'success',
+            'system_prompt': current_prompt
+        })
+    
+    elif request.method == 'POST':
+        # Update system prompt
+        data = request.get_json()
+        if not data or 'system_prompt' not in data:
+            return jsonify({'status': 'error', 'error': 'No system_prompt provided'}), 400
+        
+        new_prompt = data['system_prompt'].strip()
+        if not new_prompt:
+            return jsonify({'status': 'error', 'error': 'System prompt cannot be empty'}), 400
+        
+        # Store in session
+        session['system_prompt'] = new_prompt
+        
+        return jsonify({
+            'status': 'success',
+            'message': 'System prompt updated successfully'
+        })
+
+@app.route('/api/export-conversation', methods=['GET'])
+def export_conversation():
+    """Export current conversation data"""
+    try:
+        session_id = session.get('session_id')
+        if not session_id:
+            return jsonify({'error': 'No active session'}), 400
+        
+        # Get conversation history
+        conversations = conversation_manager.get_session_conversations(session_id, limit=100)
+        
+        export_data = {
+            'session_id': session_id,
+            'exported_at': datetime.now().isoformat(),
+            'conversation_count': len(conversations),
+            'conversations': [conv.to_dict() for conv in conversations],
+            'metadata': {
+                'hrm_version': '1.0',
+                'export_format': 'json'
+            }
+        }
+        
+        return jsonify(export_data)
+    
+    except Exception as e:
+        logging.error(f"Error exporting conversation: {e}")
+        return jsonify({'error': str(e)}), 500
